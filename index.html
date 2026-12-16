@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AR พาสัตว์กลับบ้าน — ระบบฝึกเปล่งเสียง</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles/main.css">
+</head>
+<body>
+  <main id="stage-container">
+    <video id="camera-feed" autoplay playsinline muted></video>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- หน้าต่างล็อกอิน -->
+    <section class="login-overlay" id="login-overlay" aria-label="เข้าสู่ระบบ">
+      <div class="login-card">
+        <header class="login-brand">
+          <div class="login-brand-badge">AR Speech Therapy Platform</div>
+          <h1>พาสัตว์น้อยกลับบ้าน</h1>
+          <p>ลงชื่อเข้าใช้งานเพื่อบันทึกดาวและพัฒนาการฝึกเปล่งเสียง</p>
+        </header>
+
+        <div class="role-tabs" role="tablist">
+          <button type="button" class="role-tab active" id="tab-student">นักเรียนเข้าฝึก</button>
+          <button type="button" class="role-tab" id="tab-teacher">ครู / รายงานผล</button>
+        </div>
+
+        <div id="panel-student">
+          <label class="field-label">เลือกรูปประจำตัว</label>
+          <div class="avatar-picker" id="avatar-picker">
+            <button type="button" class="avatar-opt selected" data-avatar="🐰" data-animal="rabbit">🐰</button>
+            <button type="button" class="avatar-opt" data-avatar="🐱" data-animal="cat">🐱</button>
+            <button type="button" class="avatar-opt" data-avatar="🐻" data-animal="bear">🐻</button>
+            <button type="button" class="avatar-opt" data-avatar="🐶" data-animal="rabbit">🐶</button>
+            <button type="button" class="avatar-opt" data-avatar="🦊" data-animal="cat">🦊</button>
+            <button type="button" class="avatar-opt" data-avatar="🐼" data-animal="bear">🐼</button>
+          </div>
+
+          <label class="field-label" for="input-student-name">ชื่อนักเรียน หรือ ชื่อเล่น</label>
+          <input type="text" id="input-student-name" class="text-input" placeholder="เช่น น้องต้นกล้า, น้องใบบัว">
+
+          <label class="field-label" for="input-student-class">ชั้นเรียน / กลุ่มฝึก (ไม่บังคับ)</label>
+          <input type="text" id="input-student-class" class="text-input" placeholder="เช่น ป.1/1 หรือ ห้องฝึกพูด">
+
+          <button type="button" class="primary-btn full-width" id="btn-student-login">
+            เริ่มเข้าสู่บทเรียน &#9654;
+          </button>
+
+          <div class="saved-profiles-box" id="saved-profiles-box" style="display:none;">
+            <div class="field-label soft">เข้าใช้งานด่วน (แตะชื่อที่เคยบันทึกไว้)</div>
+            <div class="saved-list" id="saved-profiles-list"></div>
+          </div>
+        </div>
+
+        <div id="panel-teacher" style="display:none;">
+          <label class="field-label" for="input-teacher-pin">รหัสผ่านสำหรับครู / ผู้ปกครอง</label>
+          <input type="password" id="input-teacher-pin" class="text-input" inputmode="numeric" placeholder="รหัสเริ่มต้นคือ 1234">
+          <button type="button" class="primary-btn full-width" id="btn-teacher-login">
+            เปิดรายงานพัฒนาการนักเรียน
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ชั้น UI ระหว่างเล่น -->
+    <section class="ui-layer hidden" id="game-ui">
+      <div class="top-bar">
+        <div class="target-card">
+          <button type="button" class="nav-btn" id="btn-prev" aria-label="ตัวก่อนหน้า">&#9664;</button>
+          <div class="letter-display" id="letter-box" title="แตะเพื่อฟังเสียงตัวอย่าง">
+            <div class="letter-main" id="letter-main">อา</div>
+            <div class="letter-sub" id="letter-sub">สระอา • ลากเสียง "อาาา..."</div>
+          </div>
+          <button type="button" class="speak-btn" id="btn-speak" aria-label="ฟังเสียงตัวอย่าง">&#128266;</button>
+          <button type="button" class="nav-btn" id="btn-next" aria-label="ตัวถัดไป">&#9654;</button>
+        </div>
+
+        <div class="right-tools">
+          <div class="tool-row">
+            <button type="button" class="pill-btn profile-pill" id="btn-switch-user">
+              <span id="hud-avatar">🐰</span>
+              <span id="hud-name">นักเรียน</span>
+              <span class="star-badge" id="hud-stars">⭐ 0</span>
+            </button>
+            <button type="button" class="pill-btn" id="btn-ar-toggle">&#128247; โหมด AR</button>
+            <button type="button" class="pill-btn" id="btn-settings">&#9881; ตั้งค่า</button>
+          </div>
+          <div class="mission-badge">
+            <span class="dot-step" id="step-food">&#129365; กินอาหาร</span>
+            <span>&#8594;</span>
+            <span class="dot-step" id="step-home">&#127969; ถึงบ้าน</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-dock">
+        <div class="voice-row">
+          <div class="voice-status-text" id="voice-status">รอเริ่มเปล่งเสียง</div>
+          <div class="meter-track">
+            <div class="meter-fill" id="meter-fill"></div>
+            <div class="meter-threshold" id="meter-threshold"></div>
+          </div>
+          <div class="timer-pill" id="sustain-timer">0.0 วิ</div>
+        </div>
+        <div class="action-row">
+          <button type="button" class="primary-btn" id="btn-mic-toggle">&#127908; เริ่มฝึกเปล่งเสียง</button>
+          <button type="button" class="secondary-btn" id="btn-reset">&#8635; เริ่มใหม่</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ป้ายชื่นชม -->
+    <aside class="celebration-banner" id="celebration-banner">
+      <div class="celeb-icon">&#127775;</div>
+      <h2 id="celeb-title">เก่งมากเลย!</h2>
+      <p id="celeb-desc">พากระต่ายน้อยกินอาหารและกลับบ้านได้สำเร็จแล้ว</p>
+      <div class="btn-group">
+        <button type="button" class="secondary-btn" id="btn-replay-same" style="flex:1;">ฝึกตัวเดิม</button>
+        <button type="button" class="primary-btn" id="btn-next-mission" style="flex:1.4; padding:12px;">ตัวถัดไป &#9654;</button>
+      </div>
+    </aside>
+  </main>
+
+  <div class="toast-msg" id="toast-msg" role="status" aria-live="polite"></div>
+
+  <!-- หน้าต่างตั้งค่า -->
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>ตั้งค่าการฝึก (ครู / ผู้ปกครอง)</h3>
+        <button type="button" class="close-btn" id="btn-close-settings">&times;</button>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label"><span>เลือกเพื่อนสัตว์</span></div>
+        <div class="chip-row" id="animal-choices">
+          <button type="button" class="chip selected" data-animal="rabbit">กระต่ายน้อย (แครอท)</button>
+          <button type="button" class="chip" data-animal="cat">ลูกแมวส้ม (ปลาทู)</button>
+          <button type="button" class="chip" data-animal="bear">หมีน้อย (น้ำผึ้ง)</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label"><span>หมวดหมู่การฝึกเปล่งเสียง</span></div>
+        <div class="chip-row" id="category-choices">
+          <button type="button" class="chip selected" data-cat="vowels">สระภาษาไทย</button>
+          <button type="button" class="chip" data-cat="consonants">พยัญชนะ ก-ฮ</button>
+          <button type="button" class="chip" data-cat="english">ภาษาอังกฤษ A-Z</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label"><span>เลือกตัวอักษรเฉพาะ (★ คือตัวที่ฝึกสำเร็จแล้ว)</span></div>
+        <div class="letter-grid" id="letter-grid"></div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">
+          <span>ความไวไมโครโฟน (เส้นสีส้ม)</span>
+          <span id="threshold-val-label">ปานกลาง</span>
+        </div>
+        <input type="range" id="range-threshold" min="4" max="45" value="14">
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">
+          <span>ระยะเวลาเปล่งเสียงรวมจนถึงบ้าน</span>
+          <span id="duration-val-label">6 วินาที</span>
+        </div>
+        <input type="range" id="range-duration" min="3" max="15" value="6">
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label"><span>โหมดช่วยการเรียนรู้และกล้อง AR</span></div>
+        <div class="toggle-list">
+          <label class="toggle-item"><span>เสียงเอฟเฟกต์</span><input type="checkbox" id="chk-sfx" checked></label>
+          <label class="toggle-item"><span>โหมดลดสิ่งเร้า</span><input type="checkbox" id="chk-calm"></label>
+          <label class="toggle-item"><span>ใช้กล้องหลัง (AR)</span><input type="checkbox" id="chk-rear-cam" checked></label>
+          <label class="toggle-item"><span>อ่านออกเสียงเมื่อเปลี่ยนตัว</span><input type="checkbox" id="chk-auto-speak"></label>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label"><span>เชื่อมต่อฐานข้อมูล Google Sheets (ไม่บังคับ)</span></div>
+        <input type="url" id="input-cloud-url" class="text-input" placeholder="วางลิงก์ Web App URL จาก Google Apps Script">
+      </div>
+
+      <div class="btn-group">
+        <button type="button" class="secondary-btn" id="btn-open-report-from-settings" style="flex:1;">ดูรายงานนักเรียน</button>
+        <button type="button" class="secondary-btn" id="btn-logout-from-settings" style="flex:1;">สลับบัญชีผู้ใช้</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- หน้าต่างรายงานครู -->
+  <div class="modal-backdrop" id="teacher-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>รายงานผลการฝึกเปล่งเสียง</h3>
+        <button type="button" class="close-btn" id="btn-close-teacher">&times;</button>
+      </div>
+      <div id="teacher-report-body" style="margin-bottom:16px;"></div>
+      <div class="btn-group">
+        <button type="button" class="primary-btn" id="btn-export-csv" style="flex:1.4; padding:12px;">
+          ดาวน์โหลดรายงาน (Excel / CSV)
+        </button>
+        <button type="button" class="secondary-btn" id="btn-change-pin" style="flex:1; padding:12px;">
+          เปลี่ยนรหัสครู
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- โหลดระบบหลักแบบ ES6 Module -->
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
